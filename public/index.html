@@ -15,7 +15,7 @@
   </style>
 </head>
 <body>
-  <h2>🐶 Dog Image Generator</h2>
+  <h2>Dog Image Generator</h2>
   <p>Type a dog breed and hit Enter or click Fetch.</p>
 
   <input type="text" id="breedInput" placeholder="e.g. golden retriever" />
@@ -49,7 +49,7 @@
         const data = await res.json();
 
         if (!res.ok) {
-          output.innerHTML = `<span class="error">❌ ${data.error}</span>`;
+          output.innerHTML = `<span class="error"> ${data.error}</span>`;
           return;
         }
 
@@ -61,7 +61,7 @@
         img.style.display = "block";
 
       } catch (err) {
-        output.innerHTML = `<span class="error">❌ Network error: ${err.message}</span>`;
+        output.innerHTML = `<span class="error"> Network error: ${err.message}</span>`;
       }
     }
   </script>
