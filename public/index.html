@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dog Breed Terminal</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/addon-fit.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0d0d0d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: monospace;
+    }
+
+    .window {
+      width: min(860px, 96vw);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.8), 0 0 0 1px #1e1e1e;
+    }
+
+    .titlebar {
+      background: #1c1c1e;
+      padding: 11px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn { width: 13px; height: 13px; border-radius: 50%; }
+    .btn.r { background: #ff5f57; }
+    .btn.y { background: #febc2e; }
+    .btn.g { background: #28c840; }
+
+    .title {
+      flex: 1;
+      text-align: center;
+      font-size: 12px;
+      color: #666;
+      letter-spacing: 0.05em;
+      margin-right: 39px; /* offset the 3 dots */
+    }
+
+    #terminal {
+      background: #0d0d0d;
+      padding: 12px;
+    }
+
+    .status {
+      background: #111;
+      padding: 6px 16px;
+      font-size: 11px;
+      color: #444;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    #statusDot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #ff5f57;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    #statusDot.connected { background: #28c840; }
+  </style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <div class="btn r"></div>
+    <div class="btn y"></div>
+    <div class="btn g"></div>
+    <span class="title">🐾 dog-breed-terminal — node cli.js</span>
+  </div>
+  <div id="terminal"></div>
+  <div class="status">
+    <span><span id="statusDot"></span><span id="statusText">Connecting...</span></span>
+    <span>dog@terminal</span>
+  </div>
+</div>
+
+<script>
+  const term = new Terminal({
+    theme: {
+      background: '#0d0d0d',
+      foreground: '#c8ffd4',
+      cursor: '#00ff88',
+      selectionBackground: '#00ff8840',
+      black: '#0d0d0d',
+      green: '#00ff88',
+      brightGreen: '#00ff88',
+    },
+    fontFamily: '"Cascadia Code", "Fira Code", "JetBrains Mono", Menlo, monospace',
+    fontSize: 14,
+    lineHeight: 1.5,
+    cursorBlink: true,
+    allowTransparency: true,
+  });
+
+  const fitAddon = new FitAddon.FitAddon();
+  term.loadAddon(fitAddon);
+  term.open(document.getElementById('terminal'));
+  fitAddon.fit();
+
+  window.addEventListener('resize', () => fitAddon.fit());
+
+  const statusDot  = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}`);
+
+  ws.onopen = () => {
+    statusDot.className = 'connected';
+    statusText.textContent = 'Connected';
+  };
+
+  ws.onclose = () => {
+    statusDot.className = '';
+    statusText.textContent = 'Disconnected — refresh to reconnect';
+    term.write('\r\n\x1b[31mConnection closed. Refresh to reconnect.\x1b[0m\r\n');
+  };
+
+  ws.onerror = () => {
+    statusText.textContent = 'Connection error';
+  };
+
+  ws.onmessage = (event) => {
+    const { type, data } = JSON.parse(event.data);
+    if (type === 'output') {
+      // Convert \n to \r\n for proper terminal display
+      term.write(data.replace(/\n/g, '\r\n'));
+    } else if (type === 'error') {
+      term.write('\x1b[31m' + data.replace(/\n/g, '\r\n') + '\x1b[0m');
+    } else if (type === 'exit') {
+      term.write('\x1b[33m' + data + '\x1b[0m');
+    }
+  };
+
+  // Buffer input — send line on Enter
+  let inputBuffer = '';
+
+  term.onKey(({ key, domEvent }) => {
+    const code = domEvent.keyCode;
+
+    if (code === 13) { // Enter
+      ws.send(JSON.stringify({ type: 'input', data: inputBuffer + '\n' }));
+      term.write('\r\n');
+      inputBuffer = '';
+    } else if (code === 8) { // Backspace
+      if (inputBuffer.length > 0) {
+        inputBuffer = inputBuffer.slice(0, -1);
+        term.write('\b \b');
+      }
+    } else if (key.length === 1) {
+      inputBuffer += key;
+      term.write(key);
+    }
+  });
+</script>
+</body>
+</html>
