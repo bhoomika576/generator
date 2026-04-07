@@ -1,173 +1,69 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Dog Breed Terminal</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.css"/>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/addon-fit.min.js"></script>
+  <meta charset="UTF-8" />
+  <title>Dog Image Generator</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-
-    body {
-      background: #0d0d0d;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      font-family: monospace;
-    }
-
-    .window {
-      width: min(860px, 96vw);
-      border-radius: 10px;
-      overflow: hidden;
-      box-shadow: 0 30px 80px rgba(0,0,0,0.8), 0 0 0 1px #1e1e1e;
-    }
-
-    .titlebar {
-      background: #1c1c1e;
-      padding: 11px 16px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .btn { width: 13px; height: 13px; border-radius: 50%; }
-    .btn.r { background: #ff5f57; }
-    .btn.y { background: #febc2e; }
-    .btn.g { background: #28c840; }
-
-    .title {
-      flex: 1;
-      text-align: center;
-      font-size: 12px;
-      color: #666;
-      letter-spacing: 0.05em;
-      margin-right: 39px; /* offset the 3 dots */
-    }
-
-    #terminal {
-      background: #0d0d0d;
-      padding: 12px;
-    }
-
-    .status {
-      background: #111;
-      padding: 6px 16px;
-      font-size: 11px;
-      color: #444;
-      display: flex;
-      justify-content: space-between;
-    }
-
-    #statusDot {
-      display: inline-block;
-      width: 7px; height: 7px;
-      border-radius: 50%;
-      background: #ff5f57;
-      margin-right: 6px;
-      vertical-align: middle;
-    }
-
-    #statusDot.connected { background: #28c840; }
+    body { background: #1e1e1e; color: #d4d4d4; font-family: monospace; padding: 2rem; }
+    h2 { color: #569cd6; }
+    input { background: #2d2d2d; color: #d4d4d4; border: 1px solid #555; padding: 8px; font-family: monospace; font-size: 1rem; width: 300px; }
+    button { background: #569cd6; color: white; border: none; padding: 8px 16px; margin-left: 8px; cursor: pointer; font-family: monospace; font-size: 1rem; }
+    #output { margin-top: 1.5rem; }
+    #dog-image { margin-top: 1rem; max-width: 400px; border-radius: 8px; display: none; }
+    .error { color: #f48771; }
+    .info { color: #4ec9b0; }
   </style>
 </head>
 <body>
-<div class="window">
-  <div class="titlebar">
-    <div class="btn r"></div>
-    <div class="btn y"></div>
-    <div class="btn g"></div>
-    <span class="title">🐾 dog-breed-terminal — node cli.js</span>
-  </div>
-  <div id="terminal"></div>
-  <div class="status">
-    <span><span id="statusDot"></span><span id="statusText">Connecting...</span></span>
-    <span>dog@terminal</span>
-  </div>
-</div>
+  <h2>🐶 Dog Image Generator</h2>
+  <p>Type a dog breed and hit Enter or click Fetch.</p>
 
-<script>
-  const term = new Terminal({
-    theme: {
-      background: '#0d0d0d',
-      foreground: '#c8ffd4',
-      cursor: '#00ff88',
-      selectionBackground: '#00ff8840',
-      black: '#0d0d0d',
-      green: '#00ff88',
-      brightGreen: '#00ff88',
-    },
-    fontFamily: '"Cascadia Code", "Fira Code", "JetBrains Mono", Menlo, monospace',
-    fontSize: 14,
-    lineHeight: 1.5,
-    cursorBlink: true,
-    allowTransparency: true,
-  });
+  <input type="text" id="breedInput" placeholder="e.g. golden retriever" />
+  <button onclick="fetchBreed()">Fetch</button>
 
-  const fitAddon = new FitAddon.FitAddon();
-  term.loadAddon(fitAddon);
-  term.open(document.getElementById('terminal'));
-  fitAddon.fit();
+  <div id="output"></div>
+  <img id="dog-image" alt="Dog" />
 
-  window.addEventListener('resize', () => fitAddon.fit());
+  <script>
+    document.getElementById("breedInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") fetchBreed();
+    });
 
-  const statusDot  = document.getElementById('statusDot');
-  const statusText = document.getElementById('statusText');
+    async function fetchBreed() {
+      const input = document.getElementById("breedInput").value.trim();
+      const output = document.getElementById("output");
+      const img = document.getElementById("dog-image");
 
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${location.host}`);
+      if (!input) return;
 
-  ws.onopen = () => {
-    statusDot.className = 'connected';
-    statusText.textContent = 'Connected';
-  };
+      output.innerHTML = `<span class="info">Matching breed...</span>`;
+      img.style.display = "none";
 
-  ws.onclose = () => {
-    statusDot.className = '';
-    statusText.textContent = 'Disconnected — refresh to reconnect';
-    term.write('\r\n\x1b[31mConnection closed. Refresh to reconnect.\x1b[0m\r\n');
-  };
+      try {
+        const res = await fetch("/api/breed", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ breed: input }),
+        });
 
-  ws.onerror = () => {
-    statusText.textContent = 'Connection error';
-  };
+        const data = await res.json();
 
-  ws.onmessage = (event) => {
-    const { type, data } = JSON.parse(event.data);
-    if (type === 'output') {
-      // Convert \n to \r\n for proper terminal display
-      term.write(data.replace(/\n/g, '\r\n'));
-    } else if (type === 'error') {
-      term.write('\x1b[31m' + data.replace(/\n/g, '\r\n') + '\x1b[0m');
-    } else if (type === 'exit') {
-      term.write('\x1b[33m' + data + '\x1b[0m');
-    }
-  };
+        if (!res.ok) {
+          output.innerHTML = `<span class="error">❌ ${data.error}</span>`;
+          return;
+        }
 
-  // Buffer input — send line on Enter
-  let inputBuffer = '';
+        output.innerHTML = `
+          <p>Breed matched : <strong>${data.matchedBreed}</strong></p>
+          <p>Image URL     : <a href="${data.imageUrl}" target="_blank">${data.imageUrl}</a></p>
+        `;
+        img.src = data.imageUrl;
+        img.style.display = "block";
 
-  term.onKey(({ key, domEvent }) => {
-    const code = domEvent.keyCode;
-
-    if (code === 13) { // Enter
-      ws.send(JSON.stringify({ type: 'input', data: inputBuffer + '\n' }));
-      term.write('\r\n');
-      inputBuffer = '';
-    } else if (code === 8) { // Backspace
-      if (inputBuffer.length > 0) {
-        inputBuffer = inputBuffer.slice(0, -1);
-        term.write('\b \b');
+      } catch (err) {
+        output.innerHTML = `<span class="error">❌ Network error: ${err.message}</span>`;
       }
-    } else if (key.length === 1) {
-      inputBuffer += key;
-      term.write(key);
     }
-  });
-</script>
+  </script>
 </body>
 </html>

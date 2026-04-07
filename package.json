@@ -1,16 +1,11 @@
 {
-  "name": "dog-breed-terminal",
+  "name": "dog-pics",
   "version": "1.0.0",
-  "description": "Dog breed CLI running as a real browser terminal",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
+  "main": "api/breed.js",
   "license": "ISC",
+  "type": "commonjs",
   "dependencies": {
-    "dotenv": "^16.0.0",
-    "express": "^4.18.0",
-    "groq-sdk": "^1.1.2",
-    "ws": "^8.0.0"
+    "dotenv": "^17.4.0",
+    "groq-sdk": "^1.1.2"
   }
 }
